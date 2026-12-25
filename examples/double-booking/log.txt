@@ -1,0 +1,26 @@
+13:50:36  code           new feedback: health-center-double-booking
+13:50:38  triage         Double booking allowed for same doctor and time slot
+13:50:39  reproducer     list files
+13:50:41  reproducer     read lab/clinic.js, src/domain/appointments.js, src/services/appointment-service.js, src/db/schema.sql, test/visits.test.js
+13:50:44  code           test FAILS on the current code: problem shown
+13:50:45  master         bug: Rule R1 explicitly states that two confirmed or completed visits can never have the same doctor and the same start time, and the database must refuse the second booking. The test failed because the application allowed a double booking for the same doctor and time slot.
+13:50:46  code           created CLINIC-7
+13:50:48  fixer          list files
+13:50:50  fixer          read test/reproduction.test.js, src/db/schema.sql, src/services/appointment-service.js, src/domain/appointments.js, src/db/index.js
+13:50:52  fixer          read lab/clinic.js
+13:50:54  fixer          run tests: failed
+13:50:56  fixer          read src/db/schema.sql
+13:50:58  fixer          change src/db/schema.sql
+13:51:00  fixer          run tests: passed
+13:51:02  fixer          round 1 done: The unique index `uq_confirmed_doctor_slot` in `src/db/schema.sql` erroneously included `patient_id` in the index columns (`ON appointments(doctor_id, scheduled_for, patient_id)`), which allowed multiple different patients to be booked with the same doctor at the same time slot.
+13:51:02  code           all tests pass
+13:51:04  bar_raiser     list files
+13:51:04  bar_raiser     read src/db/schema.sql, lab/clinic.js, src/services/appointment-service.js, test/visits.test.js
+13:51:06  bar_raiser     approved: The fix correctly updates the unique index `uq_confirmed_doctor_slot` in `schema.sql` to apply to `(doctor_id, scheduled_for)` where status is in `('confirmed', 'completed')`, preventing two different patients from being double booked with the same doctor at the same time slot. All business rules and acceptance criteria are fully satisfied.
+13:51:11  code           gemini-3.5-flash-lite is busy (429), waiting 60 seconds
+13:52:13  acceptance     list files
+13:52:14  acceptance     read lab/clinic.js, src/db/schema.sql, src/services/appointment-service.js, test/visits.test.js
+13:52:16  acceptance     try a test: failed
+13:52:18  acceptance     try a test: passed
+13:52:22  acceptance     try a test: passed
+13:52:25  acceptance     every criterion is met

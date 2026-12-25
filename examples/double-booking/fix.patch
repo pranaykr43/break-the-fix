@@ -1,0 +1,29 @@
+--- a/src/db/schema.sql
++++ b/src/db/schema.sql
+@@ -52,7 +52,7 @@
+ CREATE INDEX IF NOT EXISTS idx_appointments_status ON appointments(status, requested_at DESC);
+ CREATE INDEX IF NOT EXISTS idx_appointments_doctor ON appointments(doctor_id, scheduled_for);
+ CREATE UNIQUE INDEX IF NOT EXISTS uq_confirmed_doctor_slot
+-  ON appointments(doctor_id, scheduled_for, patient_id)
++  ON appointments(doctor_id, scheduled_for)
+   WHERE doctor_id IS NOT NULL AND scheduled_for IS NOT NULL AND status IN ('confirmed', 'completed');
+ 
+ CREATE TABLE IF NOT EXISTS idempotency_keys (
+--- /dev/null
++++ b/test/reproduction.test.js
+@@ -0,0 +1,15 @@
++const test = require('node:test');
++const assert = require('node:assert/strict');
++const { createClinic } = require('../lab/clinic');
++
++test('double booking the same doctor at the same time slot is refused', () => {
++  const clinic = createClinic();
++  const visit1 = clinic.request(clinic.patient, 'Cough');
++  const visit2 = clinic.request(clinic.otherPatient, 'Fever');
++
++  clinic.schedule(visit1, '2030-01-07T10:30', clinic.doctor);
++
++  assert.throws(() => {
++    clinic.schedule(visit2, '2030-01-07T10:30', clinic.doctor);
++  });
++});

@@ -1,0 +1,12 @@
+line-length = 150
+target-version = "py312"
+extend-exclude = ["sample_app", "store_app"]
+
+[lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[lint.per-file-ignores]
+# Every situation runs right away, inside its own loop turn.
+"scenarios/*.py" = ["B007", "B023"]
+# Long lines copied exactly from the health centre code.
+"tests/test_health_center.py" = ["E501"]
