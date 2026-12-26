@@ -10,11 +10,6 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    # For a short while: five tries to find a test that fails only sometimes.
-    strategy:
-      fail-fast: false
-      matrix:
-        try: [1, 2, 3, 4, 5]
     env:
       HEALTH_CENTER: ${{ github.workspace }}/health-center
     steps:
