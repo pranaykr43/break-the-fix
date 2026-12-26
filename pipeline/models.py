@@ -60,6 +60,8 @@ class ModelWithBackups(BaseLlm):
                 is_busy = isinstance(error, httpx.TransportError) or code in BUSY
                 if not is_busy:
                     raise
+                if self.models[self.current] is not model:
+                    continue  # another agent, working at the same time, already switched
                 problem = f"{model.model} is busy ({code or type(error).__name__})"
                 if self.current + 1 < len(self.models):
                     self.current += 1

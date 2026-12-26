@@ -90,15 +90,15 @@ def save(recording: dict, result: dict, folder: Path = RECORDINGS) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     runs = folder / "runs.json"
     history = json.loads(runs.read_text(encoding="utf-8")) if runs.exists() else []
-    _write(runs, [*history, result])
+    write_json(runs, [*history, result])
     # Keep the newest run that worked. A failed run is only shown if there is nothing better.
     target = folder / f"{recording['id']}.json"
     works = recording["hiddenTests"] == "passed"
     if works or not target.exists() or json.loads(target.read_text(encoding="utf-8"))["hiddenTests"] != "passed":
-        _write(target, recording)
+        write_json(target, recording)
 
 
-def _write(path: Path, data) -> None:
+def write_json(path: Path, data) -> None:
     path.write_text(json.dumps(_walk(data), indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 

@@ -15,7 +15,34 @@ from pipeline.watcher import Watcher
 from pipeline.workspace import Workspace
 
 
-class Case:
+class CaseFile:
+    """A folder with a log. The log is kept as text for humans, and as data for replays."""
+
+    def __init__(self, name: str, output: Path) -> None:
+        self.name = name
+        self.folder = output / f"{datetime.now():%Y-%m-%d_%H%M%S}_{name}"
+        self.folder.mkdir(parents=True)
+        self.started = datetime.now()
+        self.events: list[dict] = []
+
+    def log(self, who: str, what: str, code: str = "", tone: str = "") -> None:
+        now = datetime.now()
+        event = {"at": round((now - self.started).total_seconds(), 1), "who": who, "what": what}
+        self.events.append(event | ({"code": code.strip()} if code else {}) | ({"tone": tone} if tone else {}))
+        line = f"{now:%H:%M:%S}  {who:<14} {what}"
+        print(line, flush=True)
+        with (self.folder / "log.txt").open("a", encoding="utf-8") as file:
+            file.write(line + "\n")
+
+    def _write(self, name: str, text: str) -> None:
+        (self.folder / name).write_text(text.rstrip() + "\n", encoding="utf-8", newline="\n")
+
+    @staticmethod
+    def _bullets(lines: list[str]) -> str:
+        return "\n".join(f"- {line}" for line in lines) or "- None"
+
+
+class Case(CaseFile):
     def __init__(
         self,
         name: str,
@@ -24,12 +51,10 @@ class Case:
         output: Path = settings.OUTPUT,
         workspace: Workspace | None = None,
     ) -> None:
-        self.name = name
+        super().__init__(name, output)
         self.feedback = feedback
         self.watcher = watcher
         self.workspace = workspace or Workspace()
-        self.folder = output / f"{datetime.now():%Y-%m-%d_%H%M%S}_{name}"
-        self.folder.mkdir(parents=True)
         self.jira_id = f"{self.workspace.app.ticket_prefix}-{len(list(output.glob('*/jira.md'))) + 1}"
 
         self.rules = self.workspace.read(self.workspace.app.rules)
@@ -46,25 +71,11 @@ class Case:
         self.reviewer_notes: list[str] = []
         self.acceptance: AcceptanceReport | None = None
         self.outcome = "unfinished"
-        self.started = datetime.now()
-        self.events: list[dict] = []  # the log as data, for replays
-
-    def log(self, who: str, what: str, code: str = "") -> None:
-        now = datetime.now()
-        event = {"at": round((now - self.started).total_seconds(), 1), "who": who, "what": what}
-        self.events.append(event | ({"code": code.strip()} if code else {}))
-        line = f"{now:%H:%M:%S}  {who:<14} {what}"
-        print(line, flush=True)
-        with (self.folder / "log.txt").open("a", encoding="utf-8") as file:
-            file.write(line + "\n")
 
     def save_tried_test(self, who: str, result: str, code: str) -> None:
         """Keep every test an agent tried, so a human can judge how hard it really looked."""
         with (self.folder / "tests_tried.md").open("a", encoding="utf-8") as file:
             file.write(f"## {who}: {result}\n```\n{code.strip()}\n```\n\n")
-
-    def _write(self, name: str, text: str) -> None:
-        (self.folder / name).write_text(text.rstrip() + "\n", encoding="utf-8", newline="\n")
 
     # --- files for humans ---
 
@@ -192,7 +203,3 @@ The same simple situations on the old and the new code, each starting fresh.
     def _watcher_text(self) -> str:
         bypass = f"\n\n**Bypassed by a human:** {self.watcher.bypass}. Reason: {self.watcher.reason}" if self.watcher.bypass else ""
         return f"## Watcher\nFinal score: {self.watcher.score}\n\n{self._bullets(self.watcher.history)}{bypass}"
-
-    @staticmethod
-    def _bullets(lines: list[str]) -> str:
-        return "\n".join(f"- {line}" for line in lines) or "- None"

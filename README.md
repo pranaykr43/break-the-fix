@@ -1,14 +1,14 @@
 # Break the Fix
 
-A team of six AI agents that turns a customer complaint into a tested fix, built with Google's
-Agent Development Kit (ADK). The agents do the thinking. Plain code decides what happens next. A human
-has the last word.
+Two teams of AI agents, built with Google's Agent Development Kit (ADK). One turns a customer complaint into a
+tested fix. The other finds the cause of an outage and proves it with an experiment. The agents do the thinking.
+Plain code decides what happens next. A human has the last word.
 
 **[Watch it repair a real website](https://health-center.duckdns.org/lab).** Break the booking system of a
 [health centre app](https://github.com/pranaykr43/IITI_HEALTH_CENTER), then see how the team found and fixed it.
 The breaks and checks on that page run live. The AI's work is a recording of a real run.
 
-## How it works
+## From a complaint to a fix
 
 ```mermaid
 flowchart TD
@@ -34,11 +34,40 @@ When the team cannot prove a fix, it stops and writes down what it knows for a h
 [the full log](examples/double-booking/log.txt) of one run. The bug let two patients book the same doctor at the
 same time.
 
+## From an alarm to its cause
+
+```mermaid
+flowchart TD
+    A[The alarm rings] --> G[Graph reader<br/>who waited, and since when]
+    A --> L[Log reader<br/>which page and query]
+    A --> C[Change reader<br/>what the release changed]
+    A --> R{Code plays the outage again<br/>to see that it can be repeated}
+    G & L & C & R --> D[Detective<br/>names one suspect]
+    D --> E{Code plays the outage again<br/>without the suspect}
+    E -->|alarm still rings| D
+    E -->|quiet, the suspect is a program| H[Incident report<br/>waits for a human]
+    E -->|quiet, the suspect is a change| F[Repairer<br/>repairs it and keeps the feature]
+    F --> T{Code plays the outage again<br/>with the repair, then with twice the data}
+    T -->|alarm rings, or a page looks different| F
+    T -->|quiet| H
+```
+
+A release holds several changes, and a suspicious one is not always guilty. So nobody has to believe the detective:
+code takes the suspect out and plays the same outage again on a practice copy of the
+[health centre app](https://github.com/pranaykr43/IITI_HEALTH_CENTER), with real code, a real database and real
+waiting times. If the alarm still rings, the idea was wrong and that suspect is cleared.
+
+The three outages in `incidents/` have different kinds of causes: a missing index next to a harmless lookalike, a page
+that is slow outside of the database, and a release that is innocent.
+[Read the recorded investigations](https://health-center.duckdns.org/lab).
+
 ## The ideas behind it
 
 - **Agents think, code decides.** No agent chooses the next step, so none can skip a check.
 - **No proof, no block.** The bar raiser can reject a fix only with a test that really fails and names a broken
   rule, or with an unsafe line that is really in the change. Everything else becomes a note.
+- **No source, no fact.** Every fact about an outage names the lines of evidence behind it. Code checks that they exist.
+- **An idea is tested, not discussed.** The cause of an outage counts only if the outage is gone without it.
 - **"No bug" is questioned once.** A test that passes may have missed the point, so the reproducer is asked whether
   it really recreates the complaint.
 - **Code shows what changed.** It runs the old and new app through many simple situations and lists the differences
@@ -72,6 +101,25 @@ A seventh run is not counted: it was stopped by hand because the bigger models k
 Six runs on four planted bugs are far too few for a success rate. The reviewer has its own measurements in
 [exam/](exam/README.md), including the ideas that did not help.
 
+### Outages
+
+Investigations on 2026-12-26 with the same small model. Code compares the answer with the real cause, which no agent sees.
+
+| Outage | Runs | Solved | First suspect was right |
+|---|---|---|---|
+| A missing index, next to a harmless lookalike | 2 | 1 | 1 |
+| Slow, but mostly outside of the database | 2 | 1 | 2 |
+| The release is innocent, a program floods the site | 2 | 2 | 0 |
+
+- **The experiment earned its place.** With the innocent release, the detective accused a harmless change first, in both
+  runs. The alarm still rang without that change, so the team kept looking until it found the program.
+- **A proven cause, but no repair.** Our database tool answered nothing when the agent asked it to create an index. The
+  agent took that for a yes. The tool now says that it only explains.
+- **No outage to study.** The computer was busy and the outage did not come back in the same way. The team now plays it
+  a second time before it hands over.
+
+Both failures led to a change in the harness. The three runs after that were all solved, which is still a small number.
+
 ## Run it
 
 You need Python 3.12 and a [free Gemini key](https://aistudio.google.com/apikey).
@@ -103,6 +151,16 @@ python check.py coupon-total-changes
 `feedback/` has seven complaints about two small practice shops: one easy bug, five harder ones, and a question that
 is not a bug.
 
+### Investigate an outage
+
+```bash
+python investigate.py incidents/report-program.json
+```
+
+It needs the health centre app too, as described below. Each run plays the outage three to five times and takes about
+three minutes. It ends with `incident_report.md`, and `fix.patch` if there was something to repair, or with
+`needs_human.md`. `python investigate.py --record report-program` makes a fresh outage first.
+
 ### Repair the health centre
 
 Clone [the app](https://github.com/pranaykr43/IITI_HEALTH_CENTER) next to this folder as `health-center`, or set
@@ -121,8 +179,8 @@ Runs that go wrong are saved too.
 python -m pytest
 ```
 
-They are free and offline: a scripted stand-in replaces Gemini, so every path through the pipeline can be tested,
-including bad fixes, false alarms and crashes. They need the health centre app, as described above. GitHub runs them on every push.
+They are free and offline: a scripted stand-in replaces Gemini, so every path through both teams can be tested,
+including bad fixes, false alarms and crashes. One test plays a real outage, which takes a minute or two. They need the health centre app, as described above. GitHub runs them on every push.
 
 ## Where things are
 
@@ -134,6 +192,9 @@ including bad fixes, false alarms and crashes. They need the health centre app, 
 | `pipeline/apps.py` | Each app the team can repair: its language, test runner and safety rules |
 | `pipeline/workspace.py` | The private copy of the app, and the comparison with the original |
 | `pipeline/models.py` | Switches to a backup model when one is busy |
+| `outage/graph.py`, `outage/agents.py`, `outage/prompts/` | The same for the team that investigates outages |
+| `outage/incident.py`, `incidents/` | The evidence of an outage, and how each reader gets to see it |
+| `outage/replay.py` | Plays an outage again, without a suspect or with a repair |
 | `sample_app/`, `store_app/` | The practice shops |
 | `bugs/`, `hidden_tests/`, `scenarios/` | Bugs to plant, tests that grade, situations to compare (**spoilers**) |
 | `exam/` | Measures how good the bar raiser is |
@@ -144,7 +205,8 @@ including bad fixes, false alarms and crashes. They need the health centre app, 
   keys, and JavaScript also runs under Node's permission model. Use only the practice complaints until this runs in
   a container.
 - Tickets and merge requests are files. Nothing is sent to Jira or GitHub yet.
-- All bugs so far were planted on purpose, not taken from a project's history.
+- All bugs and outages so far were planted on purpose, not taken from a project's history.
+- The outages are played with invented visitors on one computer. Each has exactly one cause. Real ones can have several.
 
 ## License
 

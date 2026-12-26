@@ -160,6 +160,8 @@ NODE_TEST_FILES = {"node:test", "node:assert", "node:assert/strict", "../lab/cli
 NODE_FORBIDDEN = re.compile(
     r"\b(?:process|global)\s*[.\[]|\b(?:eval|Function|fetch|import)\s*\(|[.'\"`]constructor\b"
     r"|\b(?:child_process|globalThis|WebSocket|__proto__)\b"
+    # SQLite can open and write files by itself, and Node's permission model does not see that.
+    r"|(?i:\b(?:attach|detach|vacuum|load_extension|loadextension)\b)|\.(?:backup|serialize)\s*\("
 )
 REQUIRE = re.compile(r"\brequire\b(?:\(\s*['\"]([^'\"]+)['\"]\s*\))?")
 DID_NOT_RUN = re.compile(r"SyntaxError|ReferenceError|Cannot find module|ERR_ACCESS_DENIED|ERR_UNKNOWN_BUILTIN")
@@ -224,8 +226,8 @@ class HealthCenter(App):
         mistake = re.search(r"TypeError.*?stack: \|-\s*\n\s*([^\n]+)", output, re.S)
         return bool(mistake) and Path(file).name in mistake.group(1)
 
-    def run_script(self, root: Path, script: str) -> tuple[int, str]:
-        code, output = self._node(root, "-e", script)
+    def run_script(self, root: Path, script: str, *arguments: str) -> tuple[int, str]:
+        code, output = self._node(root, "-e", script, *arguments)
         return code, output if code else next((line for line in output.splitlines() if line.startswith("{")), "")
 
     @staticmethod
