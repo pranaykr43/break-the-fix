@@ -50,6 +50,8 @@ flowchart TD
     F --> T{Code plays the outage again<br/>with the repair, then with twice the data}
     T -->|alarm rings, or a page looks different| F
     T -->|quiet| H
+    H -->|a person types yes| P[Pull request<br/>GitHub plays the outage again]
+    P --> M[A person merges or closes it]
 ```
 
 A release holds several changes, and a suspicious one is not always guilty. So nobody has to believe the detective:
@@ -76,6 +78,8 @@ that is slow outside of the database, and a release that is innocent.
   it should not. Below 50 it is stopped. A human can bypass most rules for one run, with a written reason.
 - **Few tools each.** Triage reads untrusted customer text, so it has no tools at all. Only the fixer can change
   code, and only inside the app's source folder.
+- **The judge is somewhere else.** A repair becomes a pull request. GitHub plays the outage again on its own computer, with
+  a judge that the repair cannot change. No agent has the key, and the code cannot merge.
 - **It always ends.** Rounds, tool calls, model calls and time all have limits.
 
 ## Results so far
@@ -107,7 +111,7 @@ Investigations on 2026-12-26 with the same small model. Code compares the answer
 
 | Outage | Runs | Solved | First suspect was right |
 |---|---|---|---|
-| A missing index, next to a harmless lookalike | 2 | 1 | 1 |
+| A missing index, next to a harmless lookalike | 4 | 1 | 3 |
 | Slow, but mostly outside of the database | 2 | 1 | 2 |
 | The release is innocent, a program floods the site | 2 | 2 | 0 |
 
@@ -117,8 +121,11 @@ Investigations on 2026-12-26 with the same small model. Code compares the answer
   agent took that for a yes. The tool now says that it only explains.
 - **No outage to study.** The computer was busy and the outage did not come back in the same way. The team now plays it
   a second time before it hands over.
+- **Two repairs that worked, and still were wrong.** Both ended the outage in every replay. One created its index above the
+  table, so a new clinic could not have opened. The other wrote over a different index and did not say so. We found them
+  while preparing the first pull request. Every replay now starts by comparing the database before and after the repair.
 
-Both failures led to a change in the harness. The three runs after that were all solved, which is still a small number.
+Each failure led to a change in the harness. Eight runs, four of them solved, are far too few for a success rate.
 
 ## Run it
 
@@ -161,6 +168,16 @@ It needs the health centre app too, as described below. Each run plays the outag
 three minutes. It ends with `incident_report.md`, and `fix.patch` if there was something to repair, or with
 `needs_human.md`. `python investigate.py --record report-program` makes a fresh outage first.
 
+### Open a pull request with the repair
+
+```bash
+python pull_request.py change-counts --look
+```
+
+This shows the pull request without sending anything. To open it for real you need
+[a key that opens only one repository](docs/github-key.md), and you have to type yes. It goes to a practice branch that
+holds the bad release, never to `main`.
+
 ### Repair the health centre
 
 Clone [the app](https://github.com/pranaykr43/IITI_HEALTH_CENTER) next to this folder as `health-center`, or set
@@ -197,6 +214,7 @@ real outage for about two minutes. It measures waiting times, so nothing else sh
 | `outage/graph.py`, `outage/agents.py`, `outage/prompts/` | The same for the team that investigates outages |
 | `outage/incident.py`, `incidents/` | The evidence of an outage, and how each reader gets to see it |
 | `outage/replay.py` | Plays an outage again, without a suspect or with a repair |
+| `pull_request.py`, `outage/github.py` | Shows a repair to people on GitHub, and the few things allowed there |
 | `sample_app/`, `store_app/` | The practice shops |
 | `bugs/`, `hidden_tests/`, `scenarios/` | Bugs to plant, tests that grade, situations to compare (**spoilers**) |
 | `exam/` | Measures how good the bar raiser is |
@@ -206,7 +224,7 @@ real outage for about two minutes. It measures waiting times, so nothing else sh
 - **It is not a full sandbox.** Tests written by the AI run on your computer. They are filtered and never see API
   keys, and JavaScript also runs under Node's permission model. Use only the practice complaints until this runs in
   a container.
-- Tickets and merge requests are files. Nothing is sent to Jira or GitHub yet.
+- Repairs of outages can become real pull requests. Tickets and the merge requests of the first team are still files.
 - All bugs and outages so far were planted on purpose, not taken from a project's history.
 - The outages are played with invented visitors on one computer. Each has exactly one cause. Real ones can have several.
 

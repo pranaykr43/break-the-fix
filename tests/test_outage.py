@@ -191,6 +191,23 @@ def test_bad_repairs_go_back_and_then_to_a_human(run, replay, problem):
     assert "The cause is proven, but there is no good repair" in said(case)
 
 
+def test_repair_that_harms_the_database_goes_back_with_the_reason(run):
+    """This happened: one repair put its index above the table, another one wrote over an index."""
+    old = "CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);"
+    index = "CREATE INDEX IF NOT EXISTS idx_audit_aggregate ON audit_log(aggregate_id);"
+    replay = Replay()
+
+    def check_first(name, **change):
+        harmful = change.get("edits") and old not in change["edits"][0][2]
+        return real_replay(name, edits=change["edits"], history=1000) if harmful else replay(name, **change)
+
+    steps = [edit(SCHEMA, old, index), FIXED, edit(SCHEMA, index, f"{old}\n{index}"), FIXED]
+    case = run("change-counts", [theory("C2")], steps, replay=check_first)
+    assert "removes or changes parts of the database that were there: index idx_sessions_expiry" in case.briefs["repairer"][2]
+    assert case.outcome == "repair ready", said(case)
+    assert case.fix_rounds == 2
+
+
 def test_every_try_gets_its_own_tool_budget(run, monkeypatch):
     monkeypatch.setattr("pipeline.settings.MAX_TOOL_CALLS_PER_AGENT", 2)
     look = ("read_files", {"paths": [SCHEMA]})

@@ -6,6 +6,7 @@ from pathlib import Path
 PROJECT = Path(__file__).resolve().parent.parent
 APP = PROJECT / "sample_app"
 HEALTH_CENTER = Path(os.environ.get("HEALTH_CENTER", PROJECT.parent / "health-center"))
+GITHUB_REPO = os.environ.get("HEALTH_CENTER_REPO", "pranaykr43/IITI_HEALTH_CENTER")  # where repairs are proposed
 SCENARIOS = PROJECT / "scenarios"  # one file for each app
 PROMPTS = PROJECT / "pipeline" / "prompts"
 OUTPUT = PROJECT / "output"

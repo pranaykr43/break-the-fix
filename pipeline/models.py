@@ -9,7 +9,7 @@ import os
 from collections.abc import Callable
 
 import httpx
-from dotenv import load_dotenv
+from dotenv import dotenv_values
 from google.adk.models import BaseLlm, Gemini
 from google.adk.models.base_llm import LlmCapabilities
 from google.genai import errors, types
@@ -21,7 +21,10 @@ BUSY = {408, 429, 500, 502, 503, 504}
 
 def load_key() -> None:
     """Read the key from .env, or stop with a clear message before any work starts."""
-    load_dotenv(settings.PROJECT / ".env")
+    for name, value in dotenv_values(settings.PROJECT / ".env").items():
+        # Only what Gemini needs. The key for GitHub stays in the file until pull_request.py asks for it.
+        if value and name.startswith(("GOOGLE_", "GEMINI_")):
+            os.environ.setdefault(name, value)
     if not (os.environ.get("GOOGLE_API_KEY") or os.environ.get("GEMINI_API_KEY")):
         raise SystemExit("No Gemini key found. Copy .env.example to .env and put your key in it. The README says where to get one.")
 
