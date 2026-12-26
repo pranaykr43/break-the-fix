@@ -44,7 +44,7 @@ jobs:
         # The reasons of failed tests also become notes on the run, readable without the full log.
         run: |
           set -o pipefail
-          python -m pytest | tee tests.txt || {
+          { python -m pytest && python -m pytest -m alone -n 0; } | tee tests.txt || {
             grep -E '^(E  |FAILED)' tests.txt | cut -c1-900 | head -9 | sed 's/^/::error::/'
             exit 1
           }

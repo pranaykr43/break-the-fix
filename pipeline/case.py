@@ -7,6 +7,7 @@ services later only means replacing `write_jira` and `write_merge_request`.
 import difflib
 import re
 from datetime import datetime
+from itertools import count
 from pathlib import Path
 
 from pipeline import settings
@@ -15,13 +16,23 @@ from pipeline.watcher import Watcher
 from pipeline.workspace import Workspace
 
 
+def _new_folder(output: Path, name: str) -> Path:
+    """Two runs that start in the same second get a folder each."""
+    for number in count(1):
+        folder = output / (name if number == 1 else f"{name}_{number}")
+        try:
+            folder.mkdir(parents=True)
+            return folder
+        except FileExistsError:
+            continue
+
+
 class CaseFile:
     """A folder with a log. The log is kept as text for humans, and as data for replays."""
 
     def __init__(self, name: str, output: Path) -> None:
         self.name = name
-        self.folder = output / f"{datetime.now():%Y-%m-%d_%H%M%S}_{name}"
-        self.folder.mkdir(parents=True)
+        self.folder = _new_folder(output, f"{datetime.now():%Y-%m-%d_%H%M%S}_{name}")
         self.started = datetime.now()
         self.events: list[dict] = []
 

@@ -177,10 +177,12 @@ Runs that go wrong are saved too.
 
 ```bash
 python -m pytest
+python -m pytest -m alone -n 0
 ```
 
 They are free and offline: a scripted stand-in replaces Gemini, so every path through both teams can be tested,
-including bad fixes, false alarms and crashes. One test plays a real outage, which takes a minute or two. They need the health centre app, as described above. GitHub runs them on every push.
+including bad fixes, false alarms and crashes. The second command plays a
+real outage for about two minutes. It measures waiting times, so nothing else should run beside it. They need the health centre app, as described above. GitHub runs them on every push.
 
 ## Where things are
 

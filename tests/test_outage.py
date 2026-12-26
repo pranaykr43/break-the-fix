@@ -16,6 +16,7 @@ from outage.investigation import Investigation
 from outage.replay import _small_edits
 from outage.replay import replay as real_replay
 from outage.schemas import Fact, Findings, Innocent, Theory
+from pipeline.case import CaseFile
 from pipeline.schemas import FixReport
 
 INCIDENTS = {path.stem: Incident.load(path) for path in sorted((Path(__file__).parent.parent / "incidents").glob("*.json"))}
@@ -213,6 +214,12 @@ def test_database_explains_queries_but_never_runs_them(run):
     assert "SCAN audit_log" in last and "change src/db/schema.sql first" in last and "no such column" in last
 
 
+def test_runs_of_the_same_second_get_a_folder_each(tmp_path):
+    folders = {CaseFile("coupon", tmp_path).folder for _ in range(20)}
+    assert len(folders) == 20 and all(folder.is_dir() for folder in folders)
+
+
+@pytest.mark.alone
 def test_a_real_outage_is_solved_for_real(run):
     """The whole way with real replays: a wrong idea, the right one, and the index."""
     case = run("change-counts", [theory("C2")], [edit(SCHEMA, SESSIONS, INDEX), FIXED], replay=real_replay)
