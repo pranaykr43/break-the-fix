@@ -10,6 +10,11 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # For a short while: five tries to find a test that fails only sometimes.
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [1, 2, 3, 4, 5]
     env:
       HEALTH_CENTER: ${{ github.workspace }}/health-center
     steps:
@@ -35,5 +40,12 @@ jobs:
         working-directory: break-the-fix
       - run: ruff check .
         working-directory: break-the-fix
-      - run: python -m pytest
+      - name: Tests
+        # The reasons of failed tests also become notes on the run, readable without the full log.
+        run: |
+          set -o pipefail
+          python -m pytest | tee tests.txt || {
+            grep -E '^(E  |FAILED)' tests.txt | cut -c1-900 | head -9 | sed 's/^/::error::/'
+            exit 1
+          }
         working-directory: break-the-fix
